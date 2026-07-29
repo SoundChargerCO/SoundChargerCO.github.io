@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sound Charger — Acces timpuriu</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, #14172E 0%, #05060F 100%);
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .card {
+    max-width: 420px;
+    width: 100%;
+    background: rgba(255,255,255,0.05);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 20px;
+    padding: 32px 28px;
+    text-align: center;
+  }
+  .icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    background: #7A00A0;
+    margin: 0 auto 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+  }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p.sub { color: rgba(255,255,255,0.65); font-size: 14px; line-height: 1.5; margin: 0 0 24px; }
+  input[type=email] {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-size: 15px;
+    margin-bottom: 12px;
+    outline: none;
+  }
+  input[type=email]:focus { border-color: #22E0F0; }
+  input[type=email]::placeholder { color: rgba(255,255,255,0.4); }
+  button {
+    width: 100%;
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    background: #22E0F0;
+    color: #05060F;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  .msg { font-size: 14px; margin-top: 14px; min-height: 20px; }
+  .msg.ok { color: #4CE05A; }
+  .msg.err { color: #FF8A3D; }
+  .footer-note { margin-top: 20px; font-size: 12px; color: rgba(255,255,255,0.35); line-height: 1.5; }
+  .admin-toggle {
+    position: fixed;
+    bottom: 16px;
+    right: 16px;
+    font-size: 11px;
+    color: rgba(255,255,255,0.25);
+    cursor: pointer;
+    background: none;
+    border: none;
+    width: auto;
+    padding: 6px 10px;
+  }
+  .admin-panel {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .admin-panel.open { display: flex; }
+  .admin-box {
+    background: #14172E;
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 16px;
+    padding: 24px;
+    max-width: 480px;
+    width: 100%;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .admin-box h2 { font-size: 16px; margin: 0 0 12px; }
+  .admin-list {
+    background: rgba(255,255,255,0.05);
+    border-radius: 10px;
+    padding: 12px;
+    font-size: 13px;
+    font-family: monospace;
+    white-space: pre-wrap;
+    overflow-y: auto;
+    max-height: 300px;
+    text-align: left;
+    margin-bottom: 12px;
+  }
+  .admin-actions { display: flex; gap: 8px; }
+  .admin-actions button { font-size: 13px; padding: 10px; }
+  .btn-secondary { background: rgba(255,255,255,0.1); color: #fff; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="icon">⚡</div>
+  <h1>Sound Charger</h1>
+  <p class="sub">Aplicația e gata de lansat pe Google Play. Înainte să fie publică pentru toată lumea, avem nevoie de câțiva testeri care s-o încerce primii — complet gratuit, ca oricui altcuiva, doar mai devreme.</p>
+  <input type="email" id="emailInput" placeholder="ScrieAiciContulGooglePlay@gmail.com" autocomplete="email">
+  <button id="submitBtn">Vreau sa Testez Aplicatia</button>
+  <div class="msg" id="msg"></div>
+  <p class="footer-note">Scrie exact adresa de Gmail pe care o folosești pe Google Play. Îți trimitem un email imediat ce ai acces (de obicei în câteva ore, maxim o zi).</p>
+</div>
+
+<button class="admin-toggle" id="adminToggle">·</button>
+
+<div class="admin-panel" id="adminPanel">
+  <div class="admin-box">
+    <h2>Gmail-uri colectate</h2>
+    <div class="admin-list" id="adminList">Se încarcă...</div>
+    <div class="admin-actions">
+      <button id="copyBtn">Copiază toate</button>
+      <button class="btn-secondary" id="closeAdmin">Închide</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'tester-emails';
+
+function isValidEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function getEmails() {
+  try {
+    const result = await window.storage.get(STORAGE_KEY, true);
+    return result ? JSON.parse(result.value) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function saveEmails(list) {
+  await window.storage.set(STORAGE_KEY, JSON.stringify(list), true);
+}
+
+const emailInput = document.getElementById('emailInput');
+const submitBtn = document.getElementById('submitBtn');
+const msg = document.getElementById('msg');
+
+submitBtn.addEventListener('click', async () => {
+  const email = emailInput.value.trim().toLowerCase();
+  msg.textContent = '';
+  msg.className = 'msg';
+
+  if (!isValidEmail(email)) {
+    msg.textContent = 'Scrie o adresă de email validă.';
+    msg.className = 'msg err';
+    return;
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = 'Se trimite...';
+
+  try {
+    const list = await getEmails();
+    if (list.includes(email)) {
+      msg.textContent = 'Ai trimis deja acest email — ești pe listă!';
+      msg.className = 'msg ok';
+    } else {
+      list.push(email);
+      await saveEmails(list);
+      msg.textContent = 'Gata! Vei primi un email cu acces în curând.';
+      msg.className = 'msg ok';
+      emailInput.value = '';
+    }
+  } catch (e) {
+    msg.textContent = 'A apărut o eroare. Încearcă din nou.';
+    msg.className = 'msg err';
+  }
+
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'Vreau sa Testez Aplicatia';
+});
+
+emailInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') submitBtn.click();
+});
+
+const adminToggle = document.getElementById('adminToggle');
+const adminPanel = document.getElementById('adminPanel');
+const adminList = document.getElementById('adminList');
+const closeAdmin = document.getElementById('closeAdmin');
+const copyBtn = document.getElementById('copyBtn');
+
+adminToggle.addEventListener('click', async () => {
+  const pass = prompt('Parola:');
+  if (pass !== 'soundcharger2026') {
+    if (pass !== null) alert('Parolă greșită.');
+    return;
+  }
+  adminPanel.classList.add('open');
+  const list = await getEmails();
+  adminList.textContent = list.length ? list.join('\n') : 'Niciun email încă.';
+});
+
+closeAdmin.addEventListener('click', () => {
+  adminPanel.classList.remove('open');
+});
+
+copyBtn.addEventListener('click', async () => {
+  const list = await getEmails();
+  await navigator.clipboard.writeText(list.join('\n'));
+  copyBtn.textContent = 'Copiat!';
+  setTimeout(() => { copyBtn.textContent = 'Copiază toate'; }, 1500);
+});
+</script>
+
+</body>
+</html>
